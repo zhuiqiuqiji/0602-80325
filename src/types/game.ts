@@ -6,6 +6,7 @@ export interface AxeState {
   x: number;
   y: number;
   isStuck: boolean;
+  isSwinging: boolean;
   angle: number;
   swingProgress: number;
   targetHold: IceHold | null;
@@ -16,6 +17,7 @@ export interface FootState {
   x: number;
   y: number;
   isKicked: boolean;
+  isKicking: boolean;
   angle: number;
   kickProgress: number;
   targetHold: IceHold | null;

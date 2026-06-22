@@ -73,7 +73,7 @@ export function useScoring() {
       : 0;
     const heightScore = state.maxHeight * HEIGHT_SCORE_PER_METER;
     const comboBonus = state.combo * 20;
-    const totalScore = state.score + Math.floor(timeBonus) + techniqueScore + comboBonus;
+    const totalScore = state.score + Math.floor(timeBonus) + techniqueScore + comboBonus - heightScore;
 
     let grade = 'D';
     if (totalScore >= 5000) grade = 'S';

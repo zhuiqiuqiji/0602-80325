@@ -15,6 +15,7 @@ function createAxe(side: 'left' | 'right'): AxeState {
     x: 0,
     y: 0,
     isStuck: false,
+    isSwinging: false,
     angle: side === 'left' ? -Math.PI / 2 : -Math.PI / 2,
     swingProgress: 1,
     targetHold: null,
@@ -27,6 +28,7 @@ function createFoot(side: 'left' | 'right'): FootState {
     x: 0,
     y: 0,
     isKicked: false,
+    isKicking: false,
     angle: side === 'left' ? Math.PI / 4 : -Math.PI / 4,
     kickProgress: 1,
     targetHold: null,
@@ -50,10 +52,10 @@ export function useClimber(startX: number, startY: number) {
 
   const stuckPoints = computed(() => {
     let count = 0;
-    if (climber.leftAxe.isStuck) count++;
-    if (climber.rightAxe.isStuck) count++;
-    if (climber.leftFoot.isKicked) count++;
-    if (climber.rightFoot.isKicked) count++;
+    if (climber.leftAxe.isStuck || climber.leftAxe.isSwinging) count++;
+    if (climber.rightAxe.isStuck || climber.rightAxe.isSwinging) count++;
+    if (climber.leftFoot.isKicked || climber.leftFoot.isKicking) count++;
+    if (climber.rightFoot.isKicked || climber.rightFoot.isKicking) count++;
     return count;
   });
 
@@ -68,7 +70,7 @@ export function useClimber(startX: number, startY: number) {
   }
 
   function updateAxePosition(axe: AxeState, shoulderX: number, shoulderY: number) {
-    if (axe.isStuck && axe.targetHold) {
+    if (axe.isStuck && axe.targetHold && !axe.isSwinging) {
       axe.x = axe.targetHold.x;
       axe.y = axe.targetHold.y;
       return;
@@ -81,9 +83,20 @@ export function useClimber(startX: number, startY: number) {
       axe.swingProgress = Math.min(1, axe.swingProgress + SWING_SPEED);
       const t = axe.swingProgress;
       const arcHeight = -30;
-      axe.x = lerp(baseX, axe.x, t);
-      axe.y = lerp(baseY + arcHeight, axe.y, t);
+
+      let startX = baseX;
+      let startY = baseY + arcHeight;
+      if (axe.isSwinging && axe.targetHold) {
+        startX = axe.targetHold.x;
+        startY = axe.targetHold.y + arcHeight;
+      }
+
+      axe.x = lerp(startX, axe.x, t);
+      axe.y = lerp(startY, axe.y, t);
     } else {
+      if (axe.isSwinging && !axe.isStuck) {
+        axe.isSwinging = false;
+      }
       axe.x = baseX + Math.cos(axe.angle) * 40;
       axe.y = baseY + Math.sin(axe.angle) * 40;
     }
@@ -98,7 +111,7 @@ export function useClimber(startX: number, startY: number) {
   }
 
   function updateFootPosition(foot: FootState, hipX: number, hipY: number) {
-    if (foot.isKicked && foot.targetHold) {
+    if (foot.isKicked && foot.targetHold && !foot.isKicking) {
       foot.x = foot.targetHold.x;
       foot.y = foot.targetHold.y;
       return;
@@ -110,9 +123,20 @@ export function useClimber(startX: number, startY: number) {
     if (foot.kickProgress < 1) {
       foot.kickProgress = Math.min(1, foot.kickProgress + KICK_SPEED);
       const t = foot.kickProgress;
-      foot.x = lerp(baseX, foot.x, t);
-      foot.y = lerp(baseY, foot.y, t);
+
+      let startX = baseX;
+      let startY = baseY;
+      if (foot.isKicking && foot.targetHold) {
+        startX = foot.targetHold.x;
+        startY = foot.targetHold.y;
+      }
+
+      foot.x = lerp(startX, foot.x, t);
+      foot.y = lerp(startY, foot.y, t);
     } else {
+      if (foot.isKicking && !foot.isKicked) {
+        foot.isKicking = false;
+      }
       foot.x = baseX + Math.cos(foot.angle) * 25;
       foot.y = baseY + Math.sin(foot.angle) * 25;
     }
@@ -122,7 +146,7 @@ export function useClimber(startX: number, startY: number) {
     const axe = side === 'left' ? climber.leftAxe : climber.rightAxe;
 
     if (axe.isStuck) {
-      releaseAxe(side);
+      axe.isSwinging = true;
     }
 
     const shoulderX = climber.x + (side === 'left' ? -BODY_WIDTH * 0.4 : BODY_WIDTH * 0.4);
@@ -134,18 +158,20 @@ export function useClimber(startX: number, startY: number) {
     }
 
     axe.angle = angleBetween(shoulderX, shoulderY, targetX, targetY);
+    axe.swingProgress = 0;
     axe.x = targetX;
     axe.y = targetY;
-    axe.swingProgress = 0;
 
     return true;
   }
 
   function stickAxe(side: 'left' | 'right', hold: IceHold) {
     const axe = side === 'left' ? climber.leftAxe : climber.rightAxe;
+    releaseAxe(side);
     axe.isStuck = true;
     axe.targetHold = hold;
     axe.swingProgress = 1;
+    axe.isSwinging = false;
   }
 
   function releaseAxe(side: 'left' | 'right'): IceHold | null {
@@ -160,7 +186,7 @@ export function useClimber(startX: number, startY: number) {
     const foot = side === 'left' ? climber.leftFoot : climber.rightFoot;
 
     if (foot.isKicked) {
-      releaseFoot(side);
+      foot.isKicking = true;
     }
 
     const hipX = climber.x + (side === 'left' ? -BODY_WIDTH * 0.3 : BODY_WIDTH * 0.3);
@@ -172,18 +198,20 @@ export function useClimber(startX: number, startY: number) {
     }
 
     foot.angle = angleBetween(hipX, hipY, targetX, targetY);
+    foot.kickProgress = 0;
     foot.x = targetX;
     foot.y = targetY;
-    foot.kickProgress = 0;
 
     return true;
   }
 
   function setFootKicked(side: 'left' | 'right', hold: IceHold) {
     const foot = side === 'left' ? climber.leftFoot : climber.rightFoot;
+    releaseFoot(side);
     foot.isKicked = true;
     foot.targetHold = hold;
     foot.kickProgress = 1;
+    foot.isKicking = false;
   }
 
   function releaseFoot(side: 'left' | 'right'): IceHold | null {
