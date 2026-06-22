@@ -22,6 +22,8 @@ export function useScoring() {
     perfectHits: 0,
   });
 
+  const difficultyMultiplier = ref(1);
+
   const comboMultiplier = computed(() => 1 + state.combo * COMBO_MULTIPLIER);
 
   function addHoldScore(type: string, isPerfect: boolean = false) {
@@ -35,7 +37,7 @@ export function useScoring() {
       state.perfectHits++;
     }
 
-    const finalScore = Math.floor(baseScore * comboMultiplier.value);
+    const finalScore = Math.floor(baseScore * comboMultiplier.value * difficultyMultiplier.value);
     state.score += finalScore;
     state.totalHoldsUsed++;
     state.combo++;
@@ -103,15 +105,21 @@ export function useScoring() {
     state.totalHoldsUsed = 0;
     state.totalSwings = 0;
     state.perfectHits = 0;
+    difficultyMultiplier.value = 1;
   }
 
   function setStatus(status: GameState['status']) {
     state.status = status;
   }
 
+  function applyDifficultyMultiplier(multiplier: number) {
+    difficultyMultiplier.value = multiplier;
+  }
+
   return {
     state,
     comboMultiplier,
+    difficultyMultiplier,
     addHoldScore,
     addHeightScore,
     missHit,
@@ -120,5 +128,6 @@ export function useScoring() {
     calculateFinalScore,
     reset,
     setStatus,
+    applyDifficultyMultiplier,
   };
 }

@@ -5,7 +5,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, onMounted, watch } from 'vue';
+import { ref, onMounted, watch, onUnmounted } from 'vue';
 import { useGameEngine } from '@/composables/game/useGameEngine';
 
 const props = defineProps<{
@@ -19,12 +19,38 @@ const emit = defineEmits<{
 }>();
 
 const canvasRef = ref<HTMLCanvasElement | null>(null);
-const { initCanvas, status, scoreState, result, startGame, pauseGame, resumeGame, restartGame, climber } = useGameEngine();
+const {
+  initCanvas,
+  status,
+  scoreState,
+  result,
+  startGame,
+  pauseGame,
+  resumeGame,
+  restartGame,
+  climber,
+  setMap,
+  setDifficulty,
+  setMode,
+  cleanup } = useGameEngine();
+
+let unwatch: (() => void) | null = null;
 
 onMounted(() => {
   if (canvasRef.value) {
     initCanvas(canvasRef.value);
   }
+
+  unwatch = watch(scoreState, (state) => {
+    emit('scoreUpdate', { ...state, climber: { ...climber } });
+  }, { deep: true });
+});
+
+onUnmounted(() => {
+  if (unwatch) {
+    unwatch();
+  }
+  cleanup();
 });
 
 watch(() => props.gameStatus, (newStatus) => {
@@ -46,15 +72,14 @@ watch(status, (newStatus) => {
   }
 });
 
-watch(scoreState, (state) => {
-  emit('scoreUpdate', { ...state, climberY: climber.y });
-}, { deep: true });
-
 defineExpose({
   startGame,
   pauseGame,
   resumeGame,
   restartGame,
+  setMap,
+  setDifficulty,
+  setMode,
 });
 </script>
 
